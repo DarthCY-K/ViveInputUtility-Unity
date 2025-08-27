@@ -362,7 +362,8 @@ namespace HTC.UnityPlugin.VRModuleManagement
         }
 #endif
 
-        [DidReloadScripts]
+        //[DidReloadScripts]
+        [MenuItem("Tool/VIU/UpdateScriptingDefineSymbols")]
         public static void UpdateScriptingDefineSymbols()
         {
             if (!s_isUpdatingScriptingDefineSymbols)
