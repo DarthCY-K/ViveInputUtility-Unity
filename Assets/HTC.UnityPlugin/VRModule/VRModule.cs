@@ -4,27 +4,51 @@ using HTC.UnityPlugin.Utility;
 
 namespace HTC.UnityPlugin.VRModuleManagement
 {
+    /// <summary>
+    /// VR tracking space type
+    /// Determines the coordinate system origin for tracking
+    /// </summary>
     public enum VRModuleTrackingSpaceType
     {
+        /// <summary>Seated/stationary experience - origin at initial position</summary>
         Stationary,
+        /// <summary>Room-scale experience - origin at play area center</summary>
         RoomScale,
     }
 
+    /// <summary>
+    /// VR platform module selection
+    /// Used to manually select which VR backend to use
+    /// </summary>
     public enum VRModuleSelectEnum
     {
+        /// <summary>Automatically select best available module</summary>
         Auto = -1,
+        /// <summary>No VR module active</summary>
         None = 0,
+        /// <summary>Keyboard/mouse simulator for development</summary>
         Simulator = 1,
+        /// <summary>Legacy Unity VR (deprecated)</summary>
         UnityNativeVR = 2,
+        /// <summary>SteamVR/OpenVR</summary>
         SteamVR = 3,
+        /// <summary>Oculus SDK</summary>
         OculusVR = 4,
+        /// <summary>Google Daydream</summary>
         DayDream = 5,
+        /// <summary>Wave SDK (VIVE Focus)</summary>
         WaveVR = 6,
+        /// <summary>Unity XR Plugin Framework</summary>
         UnityXR = 7,
     }
 
+    /// <summary>
+    /// Currently active VR module
+    /// Read-only status of which backend is running
+    /// </summary>
     public enum VRModuleActiveEnum
     {
+        /// <summary>System not yet initialized</summary>
         Uninitialized = -1,
         None = VRModuleSelectEnum.None,
         Simulator = VRModuleSelectEnum.Simulator,
@@ -36,12 +60,24 @@ namespace HTC.UnityPlugin.VRModuleManagement
         UnityXR = VRModuleSelectEnum.UnityXR,
     }
 
+    /// <summary>
+    /// VRModule - Core VR abstraction layer providing unified API across platforms
+    /// Manages VR device states, tracking, and input across SteamVR, Oculus, Wave, and other platforms
+    /// This is a singleton - access via static methods or VRModule.Instance
+    /// </summary>
     public partial class VRModule : SingletonBehaviour<VRModule>
     {
+        /// <summary>Maximum number of tracked devices supported</summary>
         public const uint MAX_DEVICE_COUNT = 64u;
+        /// <summary>Special value indicating an invalid/unassigned device index</summary>
         public const uint INVALID_DEVICE_INDEX = 4294967295u;
+        /// <summary>Device index for the HMD (always 0)</summary>
         public const uint HMD_DEVICE_INDEX = 0u;
 
+        /// <summary>
+        /// Lock physics update rate to match VR render frequency
+        /// Improves physics stability in VR by syncing fixed timestep with HMD refresh rate
+        /// </summary>
         public static bool lockPhysicsUpdateRateToRenderFrequency
         {
             get
@@ -57,6 +93,10 @@ namespace HTC.UnityPlugin.VRModuleManagement
             }
         }
 
+        /// <summary>
+        /// Selected VR module (can be set to force specific platform)
+        /// Set to Auto to automatically detect best available platform
+        /// </summary>
         public static VRModuleSelectEnum selectModule
         {
             get
@@ -72,6 +112,10 @@ namespace HTC.UnityPlugin.VRModuleManagement
             }
         }
 
+        /// <summary>
+        /// Currently active VR module (read-only)
+        /// Indicates which VR backend is currently running
+        /// </summary>
         public static VRModuleActiveEnum activeModule
         {
             get
@@ -80,6 +124,10 @@ namespace HTC.UnityPlugin.VRModuleManagement
             }
         }
 
+        /// <summary>
+        /// Default device state returned for invalid/disconnected devices
+        /// All properties return default values (disconnected, invalid pose, etc.)
+        /// </summary>
         public static IVRModuleDeviceState defaultDeviceState
         {
             get
@@ -88,12 +136,21 @@ namespace HTC.UnityPlugin.VRModuleManagement
             }
         }
 
+        /// <summary>
+        /// Check if a device index is valid and within range
+        /// Returns false if VRModule is not active or index is out of bounds
+        /// </summary>
         public static bool IsValidDeviceIndex(uint deviceIndex)
         {
             if (!Active) { return false; }
             return deviceIndex < Instance.GetDeviceStateLength();
         }
 
+        /// <summary>
+        /// Check if the application currently has VR input focus
+        /// Returns false when system overlay is active or app is not focused
+        /// Important for pausing input handling when user interacts with system UI
+        /// </summary>
         public static bool HasInputFocus()
         {
             return Instance == null || Instance.m_activatedModuleBase == null ? true : Instance.m_activatedModuleBase.HasInputFocus();

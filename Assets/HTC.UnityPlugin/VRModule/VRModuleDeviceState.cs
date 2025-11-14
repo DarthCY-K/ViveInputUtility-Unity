@@ -7,36 +7,57 @@ using UnityEngine;
 
 namespace HTC.UnityPlugin.VRModuleManagement
 {
+    /// <summary>
+    /// Defines the class/type of VR devices
+    /// Used to categorize different types of tracked devices in the VR system
+    /// </summary>
     public enum VRModuleDeviceClass
     {
+        /// <summary>Invalid or uninitialized device</summary>
         Invalid,
+        /// <summary>Head-mounted display</summary>
         HMD,
+        /// <summary>Hand controller device</summary>
         Controller,
+        /// <summary>Generic tracker (e.g., VIVE Tracker)</summary>
         GenericTracker,
+        /// <summary>Tracking base station or sensor</summary>
         TrackingReference,
+        /// <summary>Tracked hand (for hand tracking)</summary>
         TrackedHand,
     }
 
+    /// <summary>
+    /// Specific device model identifiers for various VR hardware
+    /// Supports multiple VR platforms including VIVE, Oculus, WMR, Wave, etc.
+    /// </summary>
     public enum VRModuleDeviceModel
     {
         Unknown,
+        // VIVE devices
         ViveHMD,
         ViveController,
         ViveTracker,
         ViveBaseStation,
+        // Oculus devices
         OculusHMD,
         OculusTouchLeft,
         OculusTouchRight,
         OculusSensor,
+        // Valve Index (Knuckles)
         KnucklesLeft,
         KnucklesRight,
+        // Google Daydream
         DaydreamHMD,
         DaydreamController,
+        // VIVE Focus
         ViveFocusHMD,
         ViveFocusFinch,
         ViveFocusChirp,
+        // Oculus standalone
         OculusGoController,
         OculusGearVrController,
+        // Windows Mixed Reality
         WMRHMD,
         WMRControllerLeft,
         WMRControllerRight,
@@ -80,6 +101,10 @@ namespace HTC.UnityPlugin.VRModuleManagement
         UnityXRHandRight,
     }
 
+    /// <summary>
+    /// Raw button identifiers for VR controllers
+    /// Provides a unified mapping across different VR platforms
+    /// </summary>
     public enum VRModuleRawButton
     {
         System = 0,
@@ -117,6 +142,10 @@ namespace HTC.UnityPlugin.VRModuleManagement
         GestureIndexUp,
     }
 
+    /// <summary>
+    /// Raw axis identifiers for VR controller analog inputs
+    /// Supports up to 5 2D axes (10 float values total)
+    /// </summary>
     public enum VRModuleRawAxis
     {
         [HideInInspector]
@@ -159,6 +188,10 @@ namespace HTC.UnityPlugin.VRModuleManagement
         PinkyPinch,
     }
 
+    /// <summary>
+    /// Defines the type of 2D input available on a controller
+    /// Used to distinguish between touchpad, thumbstick, or both
+    /// </summary>
     public enum VRModuleInput2DType
     {
         None,
@@ -171,12 +204,17 @@ namespace HTC.UnityPlugin.VRModuleManagement
         JoystickOnly = ThumbstickOnly,
     }
 
+    // Enum resolvers for faster enum-to-int conversion (avoids boxing)
     internal class VRModuleDeviceClassResolver : EnumToIntResolver<VRModuleDeviceClass> { public override int Resolve(VRModuleDeviceClass e) { return (int)e; } }
     internal class VRModuleDeviceModelResolver : EnumToIntResolver<VRModuleDeviceModel> { public override int Resolve(VRModuleDeviceModel e) { return (int)e; } }
     internal class VRModuleRawButtonReslver : EnumToIntResolver<VRModuleRawButton> { public override int Resolve(VRModuleRawButton e) { return (int)e; } }
     internal class VRModuleRawAxisReslver : EnumToIntResolver<VRModuleRawAxis> { public override int Resolve(VRModuleRawAxis e) { return (int)e; } }
     internal class VRModuleInput2DTypeReslver : EnumToIntResolver<VRModuleInput2DType> { public override int Resolve(VRModuleInput2DType e) { return (int)e; } }
 
+    /// <summary>
+    /// Read-Write interface for VR device state
+    /// Used internally by VRModule implementations to update device state
+    /// </summary>
     public interface IVRModuleDeviceStateRW
     {
         uint deviceIndex { get; }
@@ -207,13 +245,22 @@ namespace HTC.UnityPlugin.VRModuleManagement
         bool GetButtonTouch(VRModuleRawButton button);
         float GetAxisValue(VRModuleRawAxis axis);
 
+        /// <summary>Set button press state</summary>
         void SetButtonPress(VRModuleRawButton button, bool value);
+        /// <summary>Set button touch state</summary>
         void SetButtonTouch(VRModuleRawButton button, bool value);
+        /// <summary>Set axis analog value</summary>
         void SetAxisValue(VRModuleRawAxis axis, float value);
+        /// <summary>Reset all axis values to zero</summary>
         void ResetAxisValues();
+        /// <summary>Reset device state to default values</summary>
         void Reset();
     }
 
+    /// <summary>
+    /// Read-only interface for VR device state
+    /// Used by application code to query device state
+    /// </summary>
     public interface IVRModuleDeviceState
     {
         uint deviceIndex { get; }
@@ -238,21 +285,34 @@ namespace HTC.UnityPlugin.VRModuleManagement
         ulong buttonPressed { get; }
         ulong buttonTouched { get; }
 
+        /// <summary>Check if a button is currently pressed</summary>
         bool GetButtonPress(VRModuleRawButton button);
+        /// <summary>Check if a button is currently touched</summary>
         bool GetButtonTouch(VRModuleRawButton button);
+        /// <summary>Get analog axis value (-1 to 1 for 2D axes, 0 to 1 for triggers)</summary>
         float GetAxisValue(VRModuleRawAxis axis);
 
+        /// <summary>Get read-only access to hand joint poses (for hand tracking)</summary>
         JointEnumArray.IReadOnly readOnlyHandJoints { get; }
 
+        /// <summary>Get count of valid hand joints (non-zero for hand tracking devices)</summary>
         int GetValidHandJointCount();
+        /// <summary>Try to get a specific hand joint pose by name</summary>
         bool TryGetHandJointPose(HandJointName jointName, out JointPose pose);
     }
 
+    /// <summary>
+    /// Array of hand joint poses indexed by HandJointName enum
+    /// </summary>
     [Serializable]
     public class JointEnumArray : EnumArray<HandJointName, JointPose> { }
 
     public partial class VRModule : SingletonBehaviour<VRModule>
     {
+        /// <summary>
+        /// Internal implementation of device state
+        /// Stores all tracking, input, and metadata for a single VR device
+        /// </summary>
         [Serializable]
         private class DeviceState : IVRModuleDeviceState, IVRModuleDeviceStateRW
         {
@@ -289,8 +349,9 @@ namespace HTC.UnityPlugin.VRModuleManagement
             private Quaternion m_rotation;
             [SerializeField]
             private JointEnumArray m_handJoints;
+            private JointEnumArray.IReadOnly m_cachedReadOnlyHandJoints; // Cache to avoid repeated creation
 
-            // device property, changed only when connected or disconnected
+            // Device properties - changed only when connected or disconnected
             public uint deviceIndex { get; private set; }
             public string serialNumber { get { return m_serialNumber; } set { m_serialNumber = value; } }
             public string modelNumber { get { return m_modelNumber; } set { m_modelNumber = value; } }
@@ -298,7 +359,8 @@ namespace HTC.UnityPlugin.VRModuleManagement
             public VRModuleDeviceClass deviceClass { get { return m_deviceClass; } set { m_deviceClass = value; } }
             public VRModuleDeviceModel deviceModel { get { return m_deviceModel; } set { m_deviceModel = value; } }
             public VRModuleInput2DType input2DType { get { return m_input2DType; } set { m_input2DType = value; } }
-            // device pose state
+
+            // Device pose state (updated every frame for connected devices)
             public bool isPoseValid { get { return m_isPoseValid; } set { m_isPoseValid = value; } }
             public bool isConnected { get { return m_isConnected; } set { m_isConnected = value; } }
             public bool isOutOfRange { get { return m_isOutOfRange; } set { m_isOutOfRange = value; } }
@@ -319,15 +381,27 @@ namespace HTC.UnityPlugin.VRModuleManagement
                 }
             }
 
-            public JointEnumArray.IReadOnly readOnlyHandJoints { get { return handJoints != null ? handJoints.ReadOnly : null; } }
+            // Optimized: Cache the read-only wrapper to avoid repeated creation
+            public JointEnumArray.IReadOnly readOnlyHandJoints
+            {
+                get
+                {
+                    if (m_handJoints == null) { return null; }
+                    if (m_cachedReadOnlyHandJoints == null)
+                    {
+                        m_cachedReadOnlyHandJoints = m_handJoints.ReadOnly;
+                    }
+                    return m_cachedReadOnlyHandJoints;
+                }
+            }
 
-            // device input state
+            // Device input state (updated every frame for connected devices)
             [SerializeField]
-            private ulong m_buttonPressed;
+            private ulong m_buttonPressed;  // Bit field for button press states
             [SerializeField]
-            private ulong m_buttonTouched;
+            private ulong m_buttonTouched;  // Bit field for button touch states
             [SerializeField]
-            private float[] m_axisValue;
+            private float[] m_axisValue;    // Array of analog axis values
 
             public ulong buttonPressed { get { return m_buttonPressed; } set { m_buttonPressed = value; } }
             public ulong buttonTouched { get { return m_buttonTouched; } set { m_buttonTouched = value; } }
@@ -367,6 +441,9 @@ namespace HTC.UnityPlugin.VRModuleManagement
             public void SetAxisValue(VRModuleRawAxis axis, float value) { m_axisValue[(int)axis] = value; }
             public void ResetAxisValues() { Array.Clear(m_axisValue, 0, m_axisValue.Length); }
 
+            /// <summary>
+            /// Constructor - initializes a device state for the given device index
+            /// </summary>
             public DeviceState(uint deviceIndex)
             {
                 this.deviceIndex = deviceIndex;
@@ -374,6 +451,10 @@ namespace HTC.UnityPlugin.VRModuleManagement
                 Reset();
             }
 
+            /// <summary>
+            /// Deep copy from another device state
+            /// Used to maintain previous frame state for delta calculations
+            /// </summary>
             public void CopyFrom(DeviceState state)
             {
                 m_serialNumber = state.m_serialNumber;
@@ -400,14 +481,20 @@ namespace HTC.UnityPlugin.VRModuleManagement
                 if (state.m_handJoints == null)
                 {
                     m_handJoints = null;
+                    m_cachedReadOnlyHandJoints = null;
                 }
                 else
                 {
                     if (m_handJoints == null) { m_handJoints = new JointEnumArray(); }
                     m_handJoints.CopyFrom(state.m_handJoints);
+                    m_cachedReadOnlyHandJoints = null; // Invalidate cache after copy
                 }
             }
 
+            /// <summary>
+            /// Reset device state to default disconnected state
+            /// Called when device is disconnected or module is deactivated
+            /// </summary>
             public void Reset()
             {
                 deviceClass = VRModuleDeviceClass.Invalid;
@@ -434,8 +521,15 @@ namespace HTC.UnityPlugin.VRModuleManagement
         }
     }
 
+    /// <summary>
+    /// Extension methods for VRModuleDeviceModel enum
+    /// Provides helper methods to determine device handedness
+    /// </summary>
     public static class VRModuleDeviceModelExtension
     {
+        /// <summary>
+        /// Check if this device model represents a right-hand device
+        /// </summary>
         public static bool IsRight(this VRModuleDeviceModel deviceModel)
         {
             switch (deviceModel)
@@ -460,6 +554,9 @@ namespace HTC.UnityPlugin.VRModuleManagement
             }
         }
 
+        /// <summary>
+        /// Check if this device model represents a left-hand device
+        /// </summary>
         public static bool IsLeft(this VRModuleDeviceModel deviceModel)
         {
             switch (deviceModel)

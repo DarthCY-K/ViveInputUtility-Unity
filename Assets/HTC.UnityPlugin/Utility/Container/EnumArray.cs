@@ -11,9 +11,17 @@ using UnityEngine.Serialization;
 
 namespace HTC.UnityPlugin.Utility
 {
+    /// <summary>
+    /// Attribute to mark enum fields that should not be used as valid array indices
+    /// Useful for special values like "Invalid" or "None" that shouldn't allocate array space
+    /// </summary>
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
     public class InvalidEnumArrayIndexAttribute : Attribute { }
 
+    /// <summary>
+    /// Base class for enum-to-int resolvers (non-generic version)
+    /// Used for type discovery and caching
+    /// </summary>
     public abstract class EnumToIntResolver { }
 
     /// <summary>
@@ -45,11 +53,20 @@ namespace HTC.UnityPlugin.Utility
         public abstract int Resolve(TEnum e);
     }
 
+    /// <summary>
+    /// Cache for enum-to-int resolver types and instances
+    /// Improves performance by avoiding repeated reflection-based type discovery
+    /// Call ClearCache() if resolver types change at runtime (rare)
+    /// </summary>
     public static class EnumToIntResolverCache
     {
-        private static Dictionary<Type, Type> typeCache;
-        private static Dictionary<Type, EnumToIntResolver> instanceCache;
+        private static Dictionary<Type, Type> typeCache;        // Maps enum type to resolver type
+        private static Dictionary<Type, EnumToIntResolver> instanceCache;  // Maps enum type to resolver instance
 
+        /// <summary>
+        /// Clear all cached resolver types and instances
+        /// Only needed if resolver types are added/modified at runtime
+        /// </summary>
         public static void ClearCache()
         {
             typeCache = null;
@@ -70,6 +87,10 @@ namespace HTC.UnityPlugin.Utility
             return typeCache.TryGetValue(typeof(TEnum), out resolverType);
         }
 
+        /// <summary>
+        /// Try to get a cached resolver instance for the specified enum type
+        /// Creates and caches the instance on first access
+        /// </summary>
         public static bool TryGetCachedResolverInstance<TEnum>(out EnumToIntResolver<TEnum> resolver)
 #if CSHARP_7_OR_LATER
         where TEnum : Enum
@@ -77,6 +98,7 @@ namespace HTC.UnityPlugin.Utility
         {
             var enumType = typeof(TEnum);
             var resolverBase = default(EnumToIntResolver);
+            // Check instance cache first (fastest)
             if (instanceCache != null && instanceCache.TryGetValue(enumType, out resolverBase))
             {
                 resolver = resolverBase as EnumToIntResolver<TEnum>;
@@ -87,6 +109,7 @@ namespace HTC.UnityPlugin.Utility
                 Type resolverType;
                 if (TryGetCachedResolverType<TEnum>(out resolverType))
                 {
+                    // Create and cache new instance
                     resolver = (EnumToIntResolver<TEnum>)Activator.CreateInstance(resolverType);
                     if (instanceCache == null) { instanceCache = new Dictionary<Type, EnumToIntResolver>(); }
                     instanceCache[enumType] = resolver;
@@ -98,6 +121,12 @@ namespace HTC.UnityPlugin.Utility
             }
         }
 
+        /// <summary>
+        /// Find all resolver types in all loaded assemblies using reflection
+        /// This is expensive and only called once (results are cached)
+        /// </summary>
+        /// <param name="outDict">Output dictionary to store enum type -> resolver type mappings</param>
+        /// <returns>Number of resolver types found</returns>
         public static int FindAllResolverTypesInAllDomain(IDictionary<Type, Type> outDict)
         {
             var count = 0;
@@ -154,11 +183,22 @@ namespace HTC.UnityPlugin.Utility
         }
     }
 
+    /// <summary>
+    /// Non-generic base class for enum-indexed arrays
+    /// Provides common functionality and type information
+    /// </summary>
     [Serializable]
     public abstract class EnumArrayBase
     {
+        /// <summary>
+        /// Maximum allowed array length to prevent excessive memory allocation
+        /// If enum range exceeds this, min/max will be clamped
+        /// </summary>
         public const int DEFAULT_LENGTH_LIMIT = 1024;
 
+        /// <summary>
+        /// Function to convert boxed enum value to int with range checking
+        /// </summary>
         protected delegate bool RangeCheckFunc(object e, out int ei);
 
         public abstract Type EnumType { get; }
@@ -241,12 +281,21 @@ namespace HTC.UnityPlugin.Utility
         }
     }
 
+    /// <summary>
+    /// Generic base class for enum-indexed arrays
+    /// Provides static type information and enum conversion functionality
+    /// All instances of EnumArray{TEnum, TValue} share the same static metadata
+    /// </summary>
     [Serializable]
     public abstract class EnumArrayBase<TEnum> : EnumArrayBase
 #if CSHARP_7_OR_LATER
         where TEnum : Enum
 #endif
     {
+        /// <summary>
+        /// Enumerator for iterating over enum values in a range
+        /// Supports forward and backward iteration
+        /// </summary>
         public struct EnumEnumerator : IEnumerator<TEnum>, IEnumerable<TEnum>
         {
             private readonly int iStart;
@@ -319,17 +368,30 @@ namespace HTC.UnityPlugin.Utility
             }
         }
 
-        private static readonly TEnum[] enums;
-        private static readonly string[] enumNames;
-        private static readonly string[] enumNameWithAliases;
-        private static Func<TEnum, int> funcE2I;
+        // Static metadata shared by all instances of EnumArray<TEnum, TValue>
+        private static readonly TEnum[] enums;                    // Array of all valid enum values
+        private static readonly string[] enumNames;               // Array of enum names
+        private static readonly string[] enumNameWithAliases;     // Array of enum names with aliases
+        private static Func<TEnum, int> funcE2I;                  // Optimized enum-to-int conversion function
+
+        /// <summary>Minimum int value of valid enum range</summary>
         public static readonly int StaticMinInt;
+        /// <summary>Minimum enum value</summary>
         public static readonly TEnum StaticMin;
+        /// <summary>Maximum int value of valid enum range</summary>
         public static readonly int StaticMaxInt;
+        /// <summary>Maximum enum value</summary>
         public static readonly TEnum StaticMax;
+        /// <summary>Length of the enum array (MaxInt - MinInt + 1)</summary>
         public static readonly int StaticLength;
+        /// <summary>Type object for TEnum</summary>
         public static readonly Type StaticEnumType = typeof(TEnum);
 
+        /// <summary>
+        /// Static constructor - initializes enum metadata using reflection
+        /// Called once per generic type instantiation (expensive but only happens once)
+        /// Builds optimized conversion functions and enum value tables
+        /// </summary>
         static EnumArrayBase()
         {
 #if !CSHARP_7_OR_LATER
